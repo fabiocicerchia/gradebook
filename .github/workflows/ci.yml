@@ -1,3 +1,4 @@
+# Managed centrally — edit the shared config, not this copy.
 name: ci
 
 on:
@@ -9,73 +10,28 @@ on:
 permissions:
   contents: read
 
+# Lint, formatting and secret scanning live in code-quality.yml and
+# security.yml. This workflow exists to RUN THE TESTS — without it nothing in
+# the repo proves they pass, and the CI badge is measuring lint.
+#
+# Language tiers (overlays/{go,python,node}) replace this file with a version
+# that sets up a toolchain. This base version drives the one-verb front door,
+# so it works for any repo whose Makefile wires up `test`.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   test:
+    # A github-actions bump touches workflow files only, never the code under test.
+    if: ${{ !startsWith(github.head_ref, 'dependabot/github_actions/') }}
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        # Two packages, not one: each installs and tests on its own, so a break
-        # in one does not hide behind the other's green run.
-        tool: [gradebook-tests, gradebook-code]
-        python-version: ["3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
-        with:
-          python-version: ${{ matrix.python-version }}
-
-      - name: Install
-        working-directory: ${{ matrix.tool }}
-        run: |
-          # Each tool carries its own hash-pinned lockfile. Regenerate from
-          # inside the tool directory after changing pyproject.toml:
-          #   uv pip compile pyproject.toml --extra dev --generate-hashes \
-          #     --universal -p 3.11 -o requirements-dev.txt
-          pip install --require-hashes -r requirements-dev.txt
-          pip install -e . --no-deps
-
-      - name: Pytest
-        working-directory: ${{ matrix.tool }}
-        run: pytest -q
-
-  # The extension is TypeScript in a Python repo: without a compile in CI, a
-  # type error in it is invisible until someone opens the editor. Node is
-  # pinned rather than taken from the runner image, so a change to that image
-  # cannot quietly move what this is built and tested against — the same pin
-  # the sibling repos use.
-  vscode-extension:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: extensions/vscode
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
-        with:
-          node-version: "26"
-          cache: npm
-          cache-dependency-path: extensions/vscode/package-lock.json
-
-      # The server tests drive the real gradebook modules from this checkout.
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
-        with:
-          python-version: "3.13"
-
-      - name: Install from the lockfile
-        run: npm ci
-
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Build
-        run: npm run build
-
+      # Skips only in the template, whose `make test` fails by design.
+      # check-drift.sh is template-only, so this is true in every real repo.
+      # Step level, not job level: hashFiles needs the checkout above.
       - name: Test
-        run: npm test
+        if: hashFiles('check-drift.sh') == ''
+        run: make test
