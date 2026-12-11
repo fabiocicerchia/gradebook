@@ -1,36 +1,36 @@
 name: release
 
 # release-please reads Conventional Commit messages on main and keeps an open
-# "release PR" with the next version bump + CHANGELOG. Merging that PR bumps
-# version.txt, both pyproject.toml files, both module VERSION constants *and*
-# the VS Code extension's manifest, and cuts a draft GitHub Release for vX.Y.Z.
-# The same run calls publish-extension.yml to attach the .vsix, then publishes
-# the draft — which is what creates the tag.
+# "release PR" with the next version bump + CHANGELOG. Merging that PR cuts the
+# release (vX.Y.Z tag + GitHub Release). Nothing else to run.
 #
 # Why this is two release-please jobs and not one — do not collapse them back:
-# a draft release has no git tag, publishing it is what creates the tag. A
-# single invocation cuts the release and then computes the next release PR in
-# the same run, while the release is still a draft — so there is no tag for the
-# version already in .release-please-manifest.json, release-please loses its
-# anchor, walks the entire history and opens a PR re-releasing everything.
-# Merging that cuts another release, which opens another PR, forever. So:
 #
-#   release-please   phase 1 — cut the draft release only
-#   extension        attach what belongs to the release
-#   publish-release  publish the draft -> tag exists
+# Repos in this portfolio cut a *draft* release ("draft": true in
+# release-please-config.json), because releases are immutable and assets can
+# only be attached while the release is still a draft. The draft is therefore
+# published last, once its assets are on it.
+#
+# A draft release has no git tag — publishing it is what creates the tag. A
+# single release-please invocation cuts the release and then, in the same run,
+# computes the next release PR. That second half would run while the release is
+# still a draft: no tag exists for the version already written to
+# .release-please-manifest.json, so release-please finds no anchor, walks the
+# entire commit history, and opens a release PR that re-releases everything.
+# Merging it cuts another release, which opens another PR, forever.
+#
+# So the next release PR must be computed *after* the draft is published:
+#
+#   release-please   phase 1 — cut the (draft) release only
+#   <per-repo jobs>  build assets, attach them, publish the draft -> tag exists
 #   release-pr       phase 2 — open/update the next release PR only
-#
-# Draft first because releases here are immutable: once published, the assets
-# are frozen, so a VSIX attached afterwards would never make it in.
 
 on:
   push:
     branches: [main]
 
-# Two pushes landing seconds apart start two release-pr jobs, and both update
-# refs/heads/release-please--branches--main — the loser dies on "Error updating
-# ref". Queue them rather than cancelling: a release interrupted half-way is
-# worse than a slow one.
+# Queue, don't cancel: two release-pr jobs racing both update the release-please
+# branch ref and the loser dies on "Error updating ref".
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
@@ -39,71 +39,57 @@ permissions:
   contents: read
 
 jobs:
+  # Phase 1 — cut the release for a just-merged release PR. No release PR is
+  # computed here; `release-pr` does that once the tag exists.
   release-please:
-    runs-on: ubuntu-latest
     permissions:
       contents: write # create tags & releases
-      # Needed even with skip-github-pull-request: after cutting the release,
-      # release-please relabels the release PR autorelease: pending -> tagged.
-      # Without it the draft is created and the step then dies on "Resource not
-      # accessible by integration", so publish-release never runs, no tag is
-      # made, and the next push cuts a second draft for the same version.
-      pull-requests: write
+      pull-requests: write # label the merged release PR (autorelease: tagged)
+    runs-on: ubuntu-latest
     outputs:
-      release_created: ${{ steps.rp.outputs.release_created }}
-      tag_name: ${{ steps.rp.outputs.tag_name }}
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
-      - id: rp
+      - id: release
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7  # v5.0.0
         with:
-          # Manifest mode: release-please-config.json lists every file carrying
-          # the version, so one merge moves version.txt, the CHANGELOG, the
-          # in-code constants and the extension manifest together.
-          # `release-type: simple` alone would bump version.txt and let the
-          # rest drift. `draft: true` lives there too — it has no action input.
+          # Manifest mode, not `release-type:`. The action has no `draft` input,
+          # and the draft is not optional here — see the header. So the release
+          # type lives in release-please-config.json alongside `"draft": true`;
+          # swap "simple" for node/python/go/rust there to also bump manifests.
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
-          skip-github-pull-request: true # phase 2 opens it, once the tag exists
+          skip-github-pull-request: true
 
-  # The release release-please cuts carries GITHUB_TOKEN, and GitHub does not
-  # start workflows from GITHUB_TOKEN events — so the extension publish is
-  # called from here rather than hung off `on: release`.
-  extension:
-    needs: release-please
-    if: needs.release-please.outputs.release_created == 'true'
-    permissions:
-      contents: write
-    uses: ./.github/workflows/publish-extension.yml
-    with:
-      tag: ${{ needs.release-please.outputs.tag_name }}
-    # Named rather than `secrets: inherit`: the reusable workflow gets the two
-    # publishing tokens and nothing else this repository happens to hold.
-    secrets:
-      VSCE_PAT: ${{ secrets.VSCE_PAT }}
-      OVSX_PAT: ${{ secrets.OVSX_PAT }}
+  # Per-repo jobs belong between the two phases: build the artifacts, attach
+  # them to the draft (`gh release upload "$TAG" ...`), then publish it. Wire
+  # them into `publish-release`'s `needs:` so the draft is published last.
 
-  # Publishing the draft is also what creates the tag. If the attach job fails
-  # the release stays a draft — a missing asset is recoverable, a published
-  # release without it is not.
+  # Publishing the draft creates the git tag that phase 2 anchors on. A no-op
+  # when the release was never a draft: `--draft=false` on a published release
+  # succeeds and changes nothing.
   publish-release:
-    needs: [release-please, extension]
+    needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-latest
     permissions:
-      contents: write # publish the draft
+      contents: write # flip the draft to published
     steps:
-      - name: Publish the draft release
+      - name: Publish the release
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.release-please.outputs.tag_name }}
-        run: gh release edit "$TAG" --draft=false
+        run: gh release edit "$TAG" --draft=false --repo "$GITHUB_REPOSITORY"
 
   # Phase 2 — open/update the next release PR, now that the tag exists.
-  # `always()` because on an ordinary push no release was cut and
-  # `publish-release` is skipped, yet the release PR still has to be kept up to
-  # date; when a release *was* cut, `publish-release` must have succeeded, or
-  # there is no tag to anchor on and this would re-release the whole history.
+  #
+  # `always()` because on an ordinary push no release PR was merged, so
+  # `release-please` reports no release and `publish-release` is skipped — the
+  # release PR still has to be kept up to date. When a release *was* cut,
+  # `publish-release` must have succeeded: testing `!= 'failure'` would let
+  # this run when publishing was *skipped* because a job it needs failed,
+  # which leaves the release a draft with no tag to anchor on — the very loop
+  # this split exists to prevent.
   release-pr:
     needs: [release-please, publish-release]
     if: always()
@@ -115,7 +101,6 @@ jobs:
       contents: write
       pull-requests: write # open/update the release PR
     steps:
-      # Same configuration as phase 1 — the two invocations must agree.
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7  # v5.0.0
         with:
           # A release PR opened with GITHUB_TOKEN is authored by
@@ -127,6 +112,7 @@ jobs:
           # write access, and the checks just run. Falls back to GITHUB_TOKEN
           # so a repo without the secret keeps today's behaviour.
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          # Must match phase 1's configuration exactly.
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
           skip-github-release: true
