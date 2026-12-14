@@ -7,7 +7,7 @@
 | latest   | ✅        |
 | < latest | ❌        |
 
-Only the latest release of `fabiocicerchia-gradebook` receives security fixes.
+Only the latest release of `gradebook` receives security fixes.
 
 ## Reporting a vulnerability
 
