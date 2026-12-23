@@ -1,7 +1,12 @@
 {
   "Exclude": [
     "^LICENSE$",
-    "^Makefile$"
+    "^Makefile$",
+    "(^|/)specs/\\.atlas-specs\\.json$",
+    "^docs/index\\.html$",
+    "^\\.github/workflows/proofhouse\\.yml$",
+    "(^|/)package\\.json$",
+    "^mkdocs\\.yml$"
   ],
   "Disable": {
     "IndentSize": true

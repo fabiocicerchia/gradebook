@@ -421,7 +421,8 @@ CONDITION_WORDS = {
 # Test doubles: creation, interaction assertions, and lifecycle cleanup.
 DOUBLE_RE = re.compile(
     r"unittest\.mock|MagicMock\(|AsyncMock\(|(?<![.\w])Mock\("
-    r"|(?<![.\w])@?(?:mock\.)?patch(?:\.object)?\s*\(|monkeypatch\.\w+|jest\.(?:mock|fn|spyOn)\(|vi\.(?:mock|fn|spyOn)\("
+    r"|(?<![.\w])@?(?:mock\.)?patch(?:\.object)?\s*\(|monkeypatch\.\w+"
+    r"|jest\.(?:mock|fn|spyOn)\(|vi\.(?:mock|fn|spyOn)\("
     r"|sinon\.(?:stub|mock|spy|fake|createStubInstance)|td\.(?:replace|func)\(|nock\("
     r"|Mockito\.(?:mock|spy|when)|@Mock\b|@MockBean\b|EasyMock|mock\(\w+\.class\)"
     r"|gomock\.NewController|httpmock\.|Substitute\.For|new Mock<|Mock<\w+>\("
