@@ -1,5 +1,5 @@
 # Managed centrally — edit the shared config, not this copy. Language tiers
-# (overlays/{go,python,node}/.github/dependabot.yml) each append their own
+# (overlays/{go,pip,node}/.github/dependabot.yml) each append their own
 # ecosystem's entry to this file in a matching repo. Any other ecosystem means
 # owning the file: list it in .github/skeleton-ignore first, or the next sync
 # drops the entry. A `# >>> tier:NAME` block is
@@ -36,4 +36,22 @@ updates:
       default-days: 7
     groups:
       actions:
+        patterns: ["*"]
+
+  # The pip tier's entry. Not a whole file: check-drift.sh appends it to the
+  # common .github/dependabot.yml, after any other matching tier's, so a repo
+  # with two languages keeps both ecosystems. Hence the indentation.
+  #
+  # `pip` reads pyproject.toml and requirements files. A repo
+  # that locks with uv.lock wants `uv` instead, which updates the lockfile too.
+  # Every directory with a package in it, and the root if it has requirements.
+  - package-ecosystem: pip
+    directories: ["/gradebook-code", "/gradebook-tests"]
+    schedule:
+      interval: weekly
+      day: sunday
+    cooldown:
+      default-days: 7
+    groups:
+      python:
         patterns: ["*"]

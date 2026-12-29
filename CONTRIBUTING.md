@@ -12,7 +12,7 @@ Thanks for taking the time to contribute!
 
 - Keep changes focused; one logical change per PR.
 - Update `docs/` and `examples/` when behavior changes.
-- Ensure CI (`code-quality` + `security`) passes.
+- Ensure every CI check passes.
 
 Don't edit `CHANGELOG.md` by hand — it's generated from commit messages by
 release-please (see [Releases](#releases)).
@@ -20,8 +20,8 @@ release-please (see [Releases](#releases)).
 ## Commit messages
 
 Use [Conventional Commits](https://www.conventionalcommits.org/): `feat:`,
-`fix:`, `docs:`, `chore:`, etc. This keeps history readable and drives the
-version bump: `fix:` → patch, `feat:` → minor, `feat!:` or a
+`fix:`, `docs:`, `chore:`, etc. This keeps history readable and says how
+big a release is: `fix:` → patch, `feat:` → minor, `feat!:` or a
 `BREAKING CHANGE:` footer → major.
 
 ## Releases
@@ -52,4 +52,4 @@ the release, the jobs in between attach assets and publish the draft, and phase
 Fill out the PR template, link related issues, and request review. Be kind. By
 participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-Contributions are licensed under the [Apache 2.0](LICENSE) license.
+Contributions are licensed under the same terms as this repository.
