@@ -12,7 +12,7 @@ Thanks for taking the time to contribute!
 
 - Keep changes focused; one logical change per PR.
 - Update `docs/` and `examples/` when behavior changes.
-- Ensure CI (`code-quality` + `security`) passes.
+- Ensure every CI check passes.
 
 Don't edit `CHANGELOG.md` by hand — it's generated from commit messages by
 release-please (see [Releases](#releases)).
@@ -20,8 +20,8 @@ release-please (see [Releases](#releases)).
 ## Commit messages
 
 Use [Conventional Commits](https://www.conventionalcommits.org/): `feat:`,
-`fix:`, `docs:`, `chore:`, etc. This keeps history readable and drives the
-version bump: `fix:` → patch, `feat:` → minor, `feat!:` or a
+`fix:`, `docs:`, `chore:`, etc. This keeps history readable and says how
+big a release is: `fix:` → patch, `feat:` → minor, `feat!:` or a
 `BREAKING CHANGE:` footer → major.
 
 ## Releases
@@ -38,6 +38,18 @@ you don't tag or edit the changelog manually.
 So `main` is not released per-commit: changes accumulate into the release PR,
 and merging it is the deliberate release step.
 
+The workflow runs release-please twice, and the order matters. The release is
+cut as a *draft* (`"draft": true` in `release-please-config.json`) — the only
+way to attach assets, since releases are immutable — and a draft has no tag
+until it is published, so computing the next release PR in the same invocation
+leaves release-please with no anchor: it walks the whole history and opens a PR
+re-releasing everything. Phase 1 (`release-please`) cuts
+the release, the jobs in between attach assets and publish the draft, and phase
+2 (`release-pr`) computes the next release PR once the tag exists.
+
 ## Pull requests
 
-Fill out the PR template, link related issues, and request review. Be kind.
+Fill out the PR template, link related issues, and request review. Be kind. By
+participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+Contributions are licensed under the same terms as this repository.

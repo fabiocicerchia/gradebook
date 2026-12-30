@@ -305,7 +305,8 @@ def git_repo(path):
 
 def commit(path, env, message):
     subprocess.run([GIT, "-C", str(path), "add", "-A"], check=True, env=env)  # nosec B603 — fixed argv
-    subprocess.run([GIT, "-C", str(path), "commit", "-q", "-m", message], check=True, env=env)  # nosec B603 — fixed argv
+    # Fixed argv.
+    subprocess.run([GIT, "-C", str(path), "commit", "-q", "-m", message], check=True, env=env)  # nosec B603
 
 
 def test_tdd_rewards_tests_shipped_with_source(tmp_path):
